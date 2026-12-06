@@ -1,0 +1,35 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": null
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "aef1670f14ef68ff12a1052445c96172",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "hi\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "tULT",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    }
+  ]
+}
