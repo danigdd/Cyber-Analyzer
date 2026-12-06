@@ -1,0 +1,10 @@
+[project]
+name = "cyber-core"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "marimo[standard]>=0.26.1",
+    "numpy>=2.5.5",
+]
