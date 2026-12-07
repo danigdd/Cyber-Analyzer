@@ -6,7 +6,10 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
-    return
+    from src.config import load_dataset
+
+    data = load_dataset()
+    data
 
 
 @app.cell
