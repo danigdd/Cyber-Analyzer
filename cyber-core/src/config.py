@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 ROOT_DIR: Path = Path(__file__).resolve().parent.parent
-DATASET_CSV_FILENAME: str = "cybersecurity.csv"
+DATASET_CSV_FILENAME: str = "cic-collection.parquet"
 
 
 @dataclass
@@ -26,4 +26,7 @@ def load_dataset(
             + f"Make sure that {filename} is inside {config.data_dir}"
         )
 
-    return pd.read_csv(file_path)
+    if filename.endswith("parquet"):
+        return pd.read_parquet(file_path)
+    else:
+        return pd.read_csv(file_path)
