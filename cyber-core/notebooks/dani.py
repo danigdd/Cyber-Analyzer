@@ -77,17 +77,20 @@ def _(dataset):
 @app.cell
 def _(dataset, plt, sns):
     attacks = dataset[dataset["label"] == 1]
-    plt.figure(figsize=(10,5))
-    sns.countplot(
-        data=attacks,
-        y="attack_type",
-        order=attacks["attack_type"].value_counts().index
-    )
 
-    plt.title("Distribució d'atacs")
+    sns.countplot(
+        data = attacks["attack_type"],
+        order = attacks["attack_type"].value_counts().index
+    )
+    plt.title("Distribuició d'atacs")
     plt.xlabel("Nombre d'atacs")
     plt.ylabel("Tipus d'atac")
     plt.show()
+
+
+@app.cell
+def _(dataset):
+    dataset[dataset["src_ip"] == "58.247.25.26"]
 
 
 @app.cell
