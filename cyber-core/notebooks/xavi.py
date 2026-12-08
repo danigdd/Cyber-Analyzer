@@ -4,7 +4,7 @@ __generated_with = "0.26.1"
 app = marimo.App(width="medium")
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _():
     import marimo as mo
     import numpy as np
@@ -17,7 +17,7 @@ def _():
     return config, load_dataset, mo, np, plt, sns
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(config, plt, sns):
     sns.set_theme(style="whitegrid", context="notebook")
     plt.rcParams["figure.figsize"] = (12, 6)
@@ -25,17 +25,50 @@ def _(config, plt, sns):
     SEED = config.random_seed
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(load_dataset, mo):
-    _data = load_dataset()
-    _data["Target"] = (_data["ClassLabel"] != "Benign")
-    data = _data.drop(columns=["ClassLabel", "Label"])
-    del(_data)
+    data = load_dataset()
+    data["Target"] = (data["ClassLabel"] != "Benign")
+    data = data.drop(columns=["ClassLabel", "Label"])
+    data = data.drop_duplicates(ignore_index=True)
     mo.vstack([
         mo.md(rf"**Dataset** with *{len(data)}* records."),
         mo.ui.table(data.head())
     ])
     return (data,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **Duplicate data**
+    With such a large dataset, it is crucial to erase and remove all data which is not useful. That might be because it is duplicated, undefined etc. Since the dataset has been previously been cleaned, we will just focus on removing duplicates
+    """)
+
+
+@app.cell(hide_code=True)
+def _(data):
+    _benign_cols = data[data["Target"] == 0]
+    _malicious_cols = data[data["Target"] == 1]
+
+    #  Benign
+    if not _benign_cols.duplicated().any():
+        print(f"All {len(_benign_cols)} benign columns are unique.")
+    else:
+        print(f"There are duplicates in benign columns.")
+        print(_benign_cols[_benign_cols.duplicated()])
+
+    print("=" * 50)
+
+    #  Malicious
+    if not _malicious_cols.duplicated().any():
+        print(f"All {len(_malicious_cols)} malicious columns are unique.")
+    else:
+        print(f"There are duplicates in malicious columns.")
+        print(_malicious_cols[_malicious_cols.duplicated()])
+
+    del(_benign_cols)
+    del(_malicious_cols)
 
 
 @app.cell(hide_code=True)
@@ -68,14 +101,56 @@ def _(data, mo, np, sns):
         _fig
     ])
 
-    return
-
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
     We can conclude that the dataset has a relative low bias towards non-attacks, it is pretty balanced. This might indicate that the dataset has selected these observations in such a way that the attacks are overepresented (in comparison to reality). However, this will make the job of finding crucial data about cyber attacks and will let us train a robust model.
     """)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **Correlation Matrix**
+
+    The raw dataset contains **58** columns. This is a high number of features and will make computations and analysis harder. A naive solution might be to take the highest correlated features and drop the others.
+    """)
+
+
+@app.cell
+def _(data, mo, plt, sns):
+    correlation_matrix = data.corr()
+
+    plt.figure(figsize=(10,8))
+    _ax = sns.heatmap(correlation_matrix, annot=True, cmap="coolwarm", fmt=".1f", linewidths=.25)
+    _ax.set_title("Correlation between features")
+
+    mo.vstack([
+        _ax,
+        correlation_matrix["Target"].drop("Target").sort_values(ascending=False)
+    ])
+    return (correlation_matrix,)
+
+
+@app.cell
+def _(correlation_matrix):
+    _feats = list(correlation_matrix["Target"].sort_values(ascending=False).axes[0])
+    _vals = list(correlation_matrix["Target"].sort_values(ascending=False).values)
+
+    positive_correlation_features = []
+    for _f, _v in zip(_feats, _vals):
+        if (_v > 0.05):
+            positive_correlation_features.append(_f)
+    positive_correlation_features
+
+
+app._unparsable_cell(
+    r"""
+    positive_correlation_features = [_f for _f in _correlation_matrix["Target"].axes[0] if
+    """,
+    name="_",
+)
 
 
 if __name__ == "__main__":
