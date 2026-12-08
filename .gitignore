@@ -75,6 +75,5 @@ env/
 .uv/
 
 dataset/
-data/
 
 __marimo__/
