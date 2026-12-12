@@ -11,6 +11,7 @@ def _():
     import pyarrow.parquet as pq
     import numpy as np
     import matplotlib.pyplot as plt
+    import time
 
     from sklearn.model_selection import train_test_split
     from sklearn.preprocessing import StandardScaler
@@ -44,6 +45,7 @@ def _():
         recall_score,
         roc_auc_score,
         roc_curve,
+        time,
         train_test_split,
     )
 
@@ -101,7 +103,6 @@ def _(np, pd, pq, train_test_split):
         stratify=y_train,
         random_state=50,
     )
-
     return (
         X_dataset,
         X_test,
@@ -131,6 +132,7 @@ def _(
     X_test,
     X_trainDef,
     X_validate,
+    time,
     y_trainDef,
 ):
     #standardize features for Logistic Regression.
@@ -139,6 +141,7 @@ def _(
     X_validate_scaled = scaler.transform(X_validate)
     X_test_scaled = scaler.transform(X_test)
 
+    log_start_time = time.time()
     # train logistic regression
     logisticRegressionModel = LogisticRegression(
         max_iter=1000,
@@ -146,18 +149,29 @@ def _(
     )
     logisticRegressionModel.fit(X_train_scaled, y_trainDef)
 
+    log_total_time = time.time() - log_start_time
+
+    rf_start_time = time.time()
+
     # traing a basic random forest
     randomForestModel = RandomForestClassifier(
         n_estimators=100,
         random_state=85,
         n_jobs=-1,
     )
+
+
+
     randomForestModel.fit(X_trainDef, y_trainDef)
+
+    rf_total_time = time.time() - rf_start_time
     return (
         X_test_scaled,
         X_validate_scaled,
+        log_total_time,
         logisticRegressionModel,
         randomForestModel,
+        rf_total_time,
     )
 
 
@@ -169,11 +183,13 @@ def _(
     X_validate_scaled,
     accuracy_score,
     f1_score,
+    log_total_time,
     logisticRegressionModel,
     pd,
     precision_score,
     randomForestModel,
     recall_score,
+    rf_total_time,
     roc_auc_score,
     y_test,
     y_validate,
@@ -193,8 +209,8 @@ def _(
     threshold_results = []
 
     for model_name, probabilities in [
-        ("Logistic Regression", logistic_validation_prob),
-        ("Random Forest", forest_validation_prob),
+        (f"Logistic Regression", logistic_validation_prob),
+        (f"Random Forest", forest_validation_prob),
     ]:
         for threshold in thresholds:
             predictions = probabilities >= threshold
@@ -232,7 +248,7 @@ def _(
         ("Random Forest", forest_test_prob, forest_test_pred),
     ]:
         evaluation_rows.append({
-            "Model": model_name,
+            "Model": f"{model_name} (All) [{log_total_time if model_name == 'Logistic Regression' else rf_total_time:.2f}s]",
             "Threshold": threshold,
             "Accuracy": accuracy_score(y_test, predictions),
             "Precision": precision_score(
@@ -244,7 +260,6 @@ def _(
         })
 
     evaluation_df = pd.DataFrame(evaluation_rows).set_index("Model")
-
     return (
         evaluation_df,
         forest_test_pred,
@@ -383,6 +398,7 @@ def _(
     X_validate,
     forest_importance,
     logistic_importance,
+    time,
     y_trainDef,
 ):
     top20_log_cols = logistic_importance.index.tolist()
@@ -394,23 +410,28 @@ def _(
     X_validate_log_20 = scaler_20.transform(X_validate[top20_log_cols])
     X_test_log_20 = scaler_20.transform(X_test[top20_log_cols])
 
+    log_start_time_20 = time.time()
     logisticRegressionModel_20 = LogisticRegression(
         max_iter=1000,
         random_state=85,
     )
     logisticRegressionModel_20.fit(X_train_log_20, y_trainDef)
+    log_total_time_20 = time.time() - log_start_time_20
 
-
+    rf_start_time_20 = time.time()
     randomForestModel_20 = RandomForestClassifier(
         n_estimators=100,
         random_state=85,
         n_jobs=-1,
     )
     randomForestModel_20.fit(X_trainDef[top20_rf_cols], y_trainDef)
+    rf_total_time_20 = time.time() - rf_start_time_20
     return (
         X_test_log_20,
+        log_total_time_20,
         logisticRegressionModel_20,
         randomForestModel_20,
+        rf_total_time_20,
         top20_rf_cols,
     )
 
@@ -422,11 +443,13 @@ def _(
     accuracy_score,
     evaluation_df,
     f1_score,
+    log_total_time_20,
     logisticRegressionModel_20,
     pd,
     precision_score,
     randomForestModel_20,
     recall_score,
+    rf_total_time_20,
     roc_auc_score,
     top20_rf_cols,
     y_test,
@@ -439,12 +462,12 @@ def _(
     rf_pred_20 = rf_prob_20 >= thresh_20
 
     rows_20 = []
-    for name_20, probs_20, preds_20 in [
-        ("Logistic Regression (Top 20)", log_prob_20, log_pred_20),
-        ("Random Forest (Top 20)", rf_prob_20, rf_pred_20),
+    for name_20, probs_20, preds_20, elapsed_time_20 in [
+        ("Logistic Regression (Top 20)", log_prob_20, log_pred_20, log_total_time_20),
+        ("Random Forest (Top 20)", rf_prob_20, rf_pred_20, rf_total_time_20),
     ]:
         rows_20.append({
-            "Model": name_20,
+            "Model": f"{name_20} [{elapsed_time_20:.2f}s]",
             "Threshold": thresh_20,
             "Accuracy": accuracy_score(y_test, preds_20),
             "Precision": precision_score(y_test, preds_20, zero_division=0),
@@ -455,10 +478,9 @@ def _(
 
     evaluation_top20_df = pd.DataFrame(rows_20).set_index("Model")
 
-
     comparison_df = pd.concat([evaluation_df, evaluation_top20_df])
     comparison_df
-    return log_prob_20, rf_prob_20
+    return comparison_df, log_prob_20, rf_prob_20
 
 
 @app.cell
@@ -520,6 +542,143 @@ def _(mo):
 
     * **Logistic Regression:** Removing features noticeably degrades performance (we can observe that F1-score drops from `0.720` to `0.641`, and ROC-AUC from `0.919` to `0.862`). This is what we expected, as we know linear models rely on the cumulative contribution of many features.
     """)
+
+
+@app.cell
+def _(
+    X_test,
+    X_trainDef,
+    accuracy_score,
+    comparison_df,
+    f1_score,
+    pd,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    time,
+    y_test,
+    y_trainDef,
+):
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    hgb_start_time = time.time()
+
+    hist_gb_model = HistGradientBoostingClassifier(
+        max_iter=50,
+        learning_rate=0.1,
+        max_leaf_nodes=31,
+        random_state=50
+    )
+
+    hist_gb_model.fit(X_trainDef, y_trainDef) #we don't need scalization as the algorithm only sorts values in intervals
+
+    hgb_training_seconds = time.time() - hgb_start_time
+
+    hist_gb_test_prob = hist_gb_model.predict_proba(X_test)[: ,1]
+
+    hgb_threshold = 0.30
+
+    hist_gb_test_pred = hist_gb_test_prob >= hgb_threshold
+
+    hist_gb_evaluation_df = pd.DataFrame([{
+        "Model": f"HistGradientBoosting (All) [{hgb_training_seconds:.2f}s]",
+        "Threshold": hgb_threshold,
+        "Accuracy": accuracy_score(y_test, hist_gb_test_pred),
+        "Precision": precision_score(y_test, hist_gb_test_pred, zero_division=0),
+        "Recall": recall_score(y_test, hist_gb_test_pred, zero_division=0),
+        "F1-score": f1_score(y_test, hist_gb_test_pred, zero_division=0),
+        "ROC-AUC": roc_auc_score(y_test, hist_gb_test_prob),
+    }]).set_index("Model")
+
+    full_models_comparison_df = pd.concat([comparison_df, hist_gb_evaluation_df])
+    full_models_comparison_df
+    return (
+        HistGradientBoostingClassifier,
+        full_models_comparison_df,
+        hist_gb_model,
+    )
+
+
+@app.cell
+def _(X_trainDef, X_validate, hist_gb_model, pd, plt, y_validate):
+    from sklearn.inspection import permutation_importance
+
+    #tengo que explicar esto todavia, pero es basicamente la feature importance, el metodo coge columnas, las quita, ve que tanto cae
+    #la roc auc y si cae mucho significa q esa columan era muy importante. n_repeats significa q lo hace 5 veces por columna pa ver si era casualidad
+    hgb_perm_result = permutation_importance(
+        hist_gb_model,
+        X_validate,
+        y_validate,
+        n_repeats=5,
+        random_state=50,
+        scoring="roc_auc",
+        n_jobs=-1,
+    )
+
+    hgb_importance = (
+        pd.Series(hgb_perm_result.importances_mean, index=X_trainDef.columns)
+        .sort_values(ascending=False)
+        .head(20)
+    )
+
+    hgb_fig, hgb_ax = plt.subplots(figsize=(8, 6))
+    hgb_importance.sort_values().plot.barh(ax=hgb_ax, color="tab:green")
+    hgb_ax.set_title("HistGradientBoosting — Permutation Feature Importance (Top 20)")
+    hgb_ax.set_xlabel("Mean ROC-AUC decrease")
+    plt.tight_layout()
+    plt.show()
+    return (hgb_importance,)
+
+
+@app.cell
+def _(
+    HistGradientBoostingClassifier,
+    X_test,
+    X_trainDef,
+    accuracy_score,
+    f1_score,
+    full_models_comparison_df,
+    hgb_importance,
+    pd,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    time,
+    y_test,
+    y_trainDef,
+):
+    top20_hgb_cols = hgb_importance.index.tolist()
+
+    hgb_start_time_20 = time.time()
+    hist_gb_model_20 = HistGradientBoostingClassifier(
+        max_iter=100,
+        learning_rate=0.1,
+        max_leaf_nodes=31,
+        random_state=50,
+    )
+
+    hist_gb_model_20.fit(X_trainDef[top20_hgb_cols], y_trainDef)
+    hgb_total_time_20 = time.time() - hgb_start_time_20
+
+    hgb_prob_20 = hist_gb_model_20.predict_proba(X_test[top20_hgb_cols])[:, 1]
+    hgb_pred_20 = hgb_prob_20 >= 0.30
+
+    hgb_top20_evaluation_df = pd.DataFrame([
+        {
+            "Model": f"HistGradientBoosting (Top 20) [{hgb_total_time_20:.2f}s]",
+            "Threshold": 0.30,
+            "Accuracy": accuracy_score(y_test, hgb_pred_20),
+            "Precision": precision_score(y_test, hgb_pred_20, zero_division=0),
+            "Recall": recall_score(y_test, hgb_pred_20, zero_division=0),
+            "F1-score": f1_score(y_test, hgb_pred_20, zero_division=0),
+            "ROC-AUC": roc_auc_score(y_test, hgb_prob_20),
+        }
+    ]).set_index("Model")
+
+    final_all_models_df = pd.concat([
+        full_models_comparison_df,
+        hgb_top20_evaluation_df,
+    ])
+    final_all_models_df
 
 
 @app.cell
